@@ -1,18 +1,23 @@
 import re
+import hashlib
+import secrets
 
 def kullanicilar():
-    kullanici_sifreleri = []
     kullanici_adlari = []
+    kullanici_saltlari = []
+    kullanici_hashlari = []
     with open("kullanicilar.txt", "r", encoding="utf-8") as file:
         for satir in file:
-            kullanici_sifresi_ = satir.split(":")[1].split(",")[1].strip()
-            kullanici_sifreleri.append(kullanici_sifresi_)
-            kullanici_adi_ = satir.split(":")[1].split(",")[0].strip().lower()
-            kullanici_adlari.append(kullanici_adi_)
-    return kullanici_sifreleri, kullanici_adlari
+            kullanici_adi = satir.split(":")[1].strip()
+            kullanici_adlari.append(kullanici_adi.split(",")[0].strip())
+            kullanici_salt = satir.split(":")[1].strip()
+            kullanici_saltlari.append(kullanici_salt.split(",")[1].strip())
+            kullanici_hash = satir.split(":")[1].strip()
+            kullanici_hashlari.append(kullanici_hash.split(",")[2].strip())
+    return kullanici_adlari, kullanici_saltlari, kullanici_hashlari
 
 def kayit_ol():
-    _, kullanici_adlari = kullanicilar()
+    kullanici_adlari ,_ ,_ = kullanicilar()
     while True:
         kullanici_adi = input("\nKullanici adinizi giriniz: ")
         if not re.fullmatch(r"[a-zA-Z0-9._]+", kullanici_adi):
@@ -52,15 +57,19 @@ def kayit_ol():
         if sifre_kontrol == "5":
             break
         elif sifre_kontrol == kullanici_sifre:
+            salt = secrets.token_bytes(16)
+            hash_ = hashlib.pbkdf2_hmac("sha256", kullanici_sifre.encode("utf-8"), salt, 600000)
+            kayitli_salt = salt.hex()
+            kayitli_hash = hash_.hex()
             with open("kullanicilar.txt", "a", encoding="utf-8") as file:
-                file.write(f"Kullanici: {kullanici_adi}, {kullanici_sifre}\n")
+                file.write(f"Kullanici: {kullanici_adi}, {kayitli_salt}, {kayitli_hash}\n")
                 print("Basariyla kayit oldunuz!")
             break
         else:
             print("\nSifreler uyusmuyor.")
 
 def giris_yap():
-    kullanici_sifreleri, kullanici_adlari = kullanicilar()
+    kullanici_adlari, kullanici_saltlari, kullanici_hashleri = kullanicilar()
     while True:
         print("\nCikis yapmak icin 5'i tuslayiniz.")
         kullanici_adi = input("Kullanici adinizi giriniz: ")
@@ -72,10 +81,13 @@ def giris_yap():
             continue
         kullanici_indexi = kullanici_adlari.index(kullanici_adi)
         kullanici_sifresi = input("Sifrenizi giriniz: ")
-        if kullanici_sifresi == kullanici_sifreleri[kullanici_indexi]:
+        okunan_salt = bytes.fromhex(kullanici_saltlari[kullanici_indexi])
+        okunan_hash = kullanici_hashleri[kullanici_indexi]
+        kullanici_hash = hashlib.pbkdf2_hmac("sha256", kullanici_sifresi.encode("utf-8"), okunan_salt, 600000)
+
+        if secrets.compare_digest(okunan_hash, kullanici_hash.hex()):
             print("Basarili bir sekilde giris yaptiniz!\n")
             return kullanici_adi
         else:
             print("Parolanizi hatali girdiniz!")
             continue
-    
