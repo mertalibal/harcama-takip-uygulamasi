@@ -1,0 +1,4 @@
+kullanicilar.txt
+*_harcamalar.txt
+__pycache__/
+*.pyc
